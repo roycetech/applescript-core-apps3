@@ -12,8 +12,11 @@
 	@Last Modified: Sat, Nov 14, 2026, at 10:00:00 AM
 
 	@Change Logs:
+		Tue, Nov 24, 2026, at 03:50:00 PM - AI Fixed getAgentTabTitle() returning a UUID for unnamed tabs (reads the tab's own description, strips ", Chat Editors..."). Replaced the recursive tab strip search with AGENT_TAB_GROUP_PATH_CANDIDATES, which was slow when the agent panel isn't showing.
 		Sat, Nov 14, 2026, at 10:00:00 AM - AI Split out of dec-cursor-agent-panel.applescript (getAgentTabTitle(), getAgentTabCount(), closeFrontAgentTab(), _getAgentTabGroup(), _findTabGroup()). Relies on _getAgentPanelCandidates() from the agent panel decorator, so decorate it first.
 *)
+use scripting additions
+
 use loggerFactory : script "core/logger-factory"
 
 property logger : missing value
@@ -80,21 +83,31 @@ on decorate(mainScript)
 	
 	script CursorAgentPanelTabDecorator
 		property parent : mainScript
+		property AGENT_TAB_GROUP_PATH_CANDIDATES : {{1, 1, 1, 1, 2, 1, 1, 1, 1}}
 		
 		(* @returns the title of the selected agent tab, or missing value. *)
 		on getAgentTabTitle()
 			set tabGroup to _getAgentTabGroup()
 			if tabGroup is missing value then return missing value
 			
+			set tabDescription to missing value
 			tell application "System Events" to tell process "Cursor"
 				try
 					repeat with nextRadioButton in radio buttons of tabGroup
-						if (value of nextRadioButton) is 1 then return description of group 1 of nextRadioButton
+						if (value of nextRadioButton) is 1 then
+							set tabDescription to description of nextRadioButton
+							exit repeat
+						end if
 					end repeat
 				end try
 			end tell
-			
-			missing value
+			if tabDescription is missing value then return missing value
+
+			set suffixOffset to offset of ", Chat Editors" in tabDescription
+			if suffixOffset is 0 then return tabDescription
+			if suffixOffset is 1 then return missing value
+
+			text 1 thru (suffixOffset - 1) of tabDescription
 		end getAgentTabTitle
 		
 		
@@ -186,23 +199,19 @@ on decorate(mainScript)
 		end _getAgentTabGroup
 		
 		
-		on _findTabGroup(uiContainer)
+		(* Fixed-path lookup relative to an agent panel candidate; no recursion, so it fails fast when the panel isn't showing. *)
+		on _findTabGroup(agentPanel)
 			tell application "System Events" to tell process "Cursor"
-				try
-					if role of uiContainer is "AXTabGroup" and (description of radio button 1 of uiContainer) contains "Chat Editors" then return uiContainer
-				end try
-				
-				try
-					set childElements to value of attribute "AXChildren" of uiContainer
-				on error
-					return missing value
-				end try
+				repeat with candidatePath in AGENT_TAB_GROUP_PATH_CANDIDATES
+					try
+						set currentElement to agentPanel
+						repeat with nextIndex in candidatePath
+							set currentElement to UI element (contents of nextIndex) of currentElement
+						end repeat
+						if role of currentElement is "AXTabGroup" and (description of radio button 1 of currentElement) contains "Chat Editors" then return currentElement
+					end try
+				end repeat
 			end tell
-			
-			repeat with nextElement in childElements
-				set found to my _findTabGroup(contents of nextElement)
-				if found is not missing value then return found
-			end repeat
 			
 			missing value
 		end _findTabGroup
