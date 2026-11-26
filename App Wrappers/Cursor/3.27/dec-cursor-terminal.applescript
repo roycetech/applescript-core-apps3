@@ -9,9 +9,10 @@
 		./scripts/build-lib.sh 'App Wrappers/Cursor/3.27/dec-cursor-terminal'
 
 	@Created: Fri, Oct 30, 2026, at 01:50:22 PM
-	@Last Modified: Wed, Nov 11, 2026, at 11:50:37 AM
+	@Last Modified: Mon, Nov 23, 2026, at 4:10:00 PM
 
 	@Change Logs:
+		Mon, Nov 23, 2026, at 4:10:00 PM - AI Removed the slow "entire contents" fallback from _findTerminalTextField(); a hidden terminal now returns immediately instead of taking 15-20s.
 		Wed, Nov 11, 2026, at 11:50:37 AM - AI Fixed unstable terminal lookup: replaced the "group N" chain with TERMINAL_PATH_CANDIDATES, a "UI element N" chain (group-only indexing shifted whenever a non-group sibling changed). Added getTerminalCount(), newTerminal(), switchTerminal(index) and closeTerminal(index) for multiple terminals.
 		Fri, Oct 30, 2026, at 01:50:22 PM - AI Cloned from Cursor 3.18, since its fixed group-index chain to the terminal text field no longer resolves at all under 3.27 ("Invalid index"). _findTerminalTextField() now tries a fixed group-index chain captured live on 2026-10-30 first (fast: one compound specifier, no full-tree walk), falling back to a full-tree description-based scan only if that fails -- same "hardcoded path, dynamic fallback" shape as getPromptUI() in dec-cursor-agent-panel.applescript. The fallback alone was correct but too slow (several seconds, much more under load) since it fetches a property per element across the whole content root; see "## Terminal" in ui-structure-notes.md for the full path and the recipe for re-deriving it when it goes stale. Also fixed focusTerminal(): "set focused of ... to true" silently no-ops on this xterm-based text field (no error, focus never actually changes) -- switched to cliclick's leftClick, which does focus it, per the project's existing "click web content via cliclick" convention. isTerminalFocused() is no longer WIP; it reads focused of the found text field directly (no need to force frontmost just to query state). Verified live against a running Cursor 3.27: terminal lookup (both the fast path and the fallback), showTerminal/hideTerminal, focusTerminal + isTerminalFocused flipping to true after a cliclick, and isTerminalFocused reading back false beforehand.
 *)
@@ -100,7 +101,7 @@ on decorate(mainScript)
 	
 	script CursorTerminalDecorator
 		property parent : mainScript
-
+		
 		(* Captured live on Cursor 3.27, 2026-11-11, same "UI element N" convention as TERMINAL_PATH_CANDIDATES. *)
 		property TERMINAL_TAB_LIST_PATH : {1, 3, 1, 1, 2, 2, 1, 2, 2, 1, 2, 2, 2, 1, 2, 1, 1, 1, 2, 2, 1, 1}
 		
@@ -225,6 +226,7 @@ on decorate(mainScript)
 				set targetTab to UI element terminalIndex of tabList
 			end tell
 			leftClick of cliclick at targetTab
+			doubleLeftClick of cliclick at targetTab
 			true
 		end switchTerminal
 		
@@ -298,10 +300,9 @@ on decorate(mainScript)
 			not just groups: the earlier "group N" chain was unstable because any
 			non-group sibling shifted the group numbering.
 
-			Falls back to a full-tree description-based scan (slow: 10s+) only when
-			no candidate resolves -- same "hardcoded path, dynamic fallback" shape as
-			getPromptUI() in dec-cursor-agent-panel.applescript. Add a new candidate
-			when the layout shifts.
+			No dynamic fallback (a full-tree scan costs 10s+ and ran on every
+			"terminal hidden" check). Returns missing value when no candidate
+			resolves; add a new candidate when the layout shifts.
 		*)
 		property TERMINAL_PATH_CANDIDATES : {{1, 3, 1, 1, 2, 2, 1, 2, 2, 1, 2, 2, 2, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 3, 1, 1}}
 		
@@ -310,22 +311,12 @@ on decorate(mainScript)
 				set fastPathField to my _resolveTerminalPath(uiContainer, contents of nextCandidatePath)
 				if fastPathField is not missing value then return fastPathField
 			end repeat
-			
-			tell application "System Events" to tell process "Cursor"
-				repeat with nextUiElement in (entire contents of uiContainer)
-					try
-						if class of nextUiElement is text field and description of nextUiElement contains "Terminal" then
-							return contents of nextUiElement
-						end if
-					end try
-				end repeat
-			end tell
 			missing value
 		end _findTerminalTextField
 		
 		
 		on _resolveTerminalPath(rootElement, indexPath)
-			tell application "System Events" to tell process "Cursor"
+			tell application "System Events" to tell process "Cursor" 
 				try
 					set currentElement to rootElement
 					repeat with nextIndex in indexPath
