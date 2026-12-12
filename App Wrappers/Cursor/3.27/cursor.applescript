@@ -13,6 +13,7 @@
 	@Last Modified: 2026-03-31 18:35:40
 
 	@Change Logs:
+		Sat, Dec 12, 2026, at 01:20:00 PM - AI Composed the new file search and agent search decorators.
 		Sat, Nov 21, 2026, at 10:00:00 AM - AI Composed the new editor decorator (#focusEditor, #isEditorFocused).
 		Sat, Nov 14, 2026, at 10:00:00 AM - AI Composed the new agent panel tab decorator.
 		Fri, Nov 06, 2026, at 01:00:00 PM - AI Cloned from 3.18; added #ensureIdeWindow() to switch to the IDE window when the Agents window is frontmost; composed the side bar decorator.
@@ -167,6 +168,8 @@ on new()
 	set decCursorTerminal to script "core/dec-cursor-terminal"
 	set decCursorSideBar to script "core/dec-cursor-side-bar"
 	set decCursorEditor to script "core/dec-cursor-editor"
+	set decCursorFileSearch to script "core/dec-cursor-file-search"
+	set decCursorAgentSearch to script "core/dec-cursor-agent-search"
 	 
 	script CursorInstance
 		property parent : appWithFileDialog
@@ -470,6 +473,8 @@ on new()
 	decCursorTerminal's decorate(result)
 	decCursorSideBar's decorate(result)
 	decCursorEditor's decorate(result)
+	decCursorFileSearch's decorate(result)
+	decCursorAgentSearch's decorate(result)
 	
 	set decorator to decoratorLib's new(result)
 	decorator's decorateByName("CursorInstance")

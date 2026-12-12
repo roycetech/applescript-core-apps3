@@ -269,3 +269,61 @@ It shares its first 11 indexes with the terminal path, then diverges.
    is not accessible"` (about 15s; never ship this).
 2. Resolve the path with `UI element N` at every level and check `class is text area`.
 3. Update `EDITOR_PATH_CANDIDATES` here and in the decorator.
+
+## File search (`dec-cursor-file-search.applescript`)
+
+Captured live against Cursor 3.27 on 2026-12-12; specific to this build and
+layout, expect it to go stale.
+
+The editor's Find / Replace widget (Cmd+F) is a `group` described `"Find /
+Replace"` inside the active editor's overlay widgets container. Fixed path from
+`getHtmlContent()` to that container (`UI element N`, outermost first):
+
+```
+FILE_SEARCH_OVERLAY_PATH_CANDIDATES = {{1, 3, 1, 1, 2, 2, 1, 2, 2, 1, 2, 1, 1, 1, 1, 2, 1, 2, 1, 1, 4}, {1, 3, 1, 1, 2, 2, 1, 2, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 1, 1, 4}}
+```
+
+It matches `EDITOR_PATH_CANDIDATES` up to
+index 20 and ends in `4` instead of `1, 1`; the sidebar-hidden variant again
+differs only at index 9. The widget is usually child 2 of the container, but the
+decorator loops the container's direct `groups` for the description instead of
+hardcoding that index.
+
+- Monaco creates the widget on first open and keeps it in the tree after closing.
+  Visibility is `AXDOMClassList` containing `"visible"` (`editor-widget find-widget
+  visible` when open). If the widget isn't found, it was never opened in that editor.
+- Close: `click` (AXPress) the `button` whose description starts with `"Close"`
+  (`"Close (Esc)"`, child 7 while open). Child indexes change when closed, so find
+  the button by description at click time.
+- Open: Edit > Find menu item, after `focusEditor()`. Edit > Find acts on the
+  focused part of the window: with the agent panel focused it opens the agent search.
+- Search input: `text area` described `"Find"` at `UI element 2 > 1 > 1 > text area 1`
+  of the widget. Match counter: the widget's only direct `static text` (`"2 of 12"`).
+
+To re-derive: open the widget, resolve the editor text area path, then dump
+`UI elements` of its parent's siblings looking for the `"Find / Replace"` description.
+
+## Agent search (`dec-cursor-agent-search.applescript`)
+
+Captured live against Cursor 3.27 on 2026-12-12 (both paths confirmed across
+several windows).
+
+The agent panel's search (Edit > Find while the agent panel is focused) lives in a
+`group` with DOM class `composer-find-widget-container`, at index 18 of the agent
+panel subtree (`UI element N`, outermost first):
+
+```
+AGENT_SEARCH_CONTAINER_PATH_CANDIDATES = {{1, 3, 1, 1, 2, 2, 1, 2, 3, 1, 1, 1, 1, 1, 2, 1, 2, 1}, {1, 3, 1, 1, 2, 2, 1, 2, 2, 1, 1, 1, 1, 1, 2, 1, 2, 1}}
+```
+
+Sidebar shown first, hidden second (index 9: 3 -> 2, same shift as the prompt path).
+
+- The container is always present. The widget (`UI element 1 of UI element 1` of the
+  container, DOM class `simple-find-part visible ...`) exists only while the search
+  is open; closing removes it from the tree (unlike the editor's find widget).
+- Close: `click` the `button` described `"Close"` (child 5).
+- Search input: `text field` described `"Find"` at `UI element 1 > 1 > 1 > text field 1`
+  of the widget. Match counter: `static text 1 of UI element 2` (`"No results"`).
+
+To re-derive: open the search, then walk `UI elements` under
+`{1, 3, 1, 1, 2, 2, 1, 2}` once (about 9s) for a `text field` described `"Find"`.
