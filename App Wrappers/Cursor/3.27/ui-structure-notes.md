@@ -252,8 +252,13 @@ works (unlike the xterm terminal field). It only exists while a file is open.
 Fixed path from `getHtmlContent()` (`UI element N`, outermost first):
 
 ```
-EDITOR_PATH_CANDIDATES = {{1, 3, 1, 1, 2, 2, 1, 2, 2, 1, 2, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1}}
+EDITOR_PATH_CANDIDATES = {{1, 3, 1, 1, 2, 2, 1, 2, 2, 1, 2, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1}, {1, 3, 1, 1, 2, 2, 1, 2, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1}}
 ```
+
+The second candidate (captured 2026-12-11) differs only at index 9 (`1` instead
+of `2`): when the primary sidebar is hidden, the editor group moves up into the
+sidebar's slot. With the sidebar shown, slot `2, 1` holds the sidebar (its
+Search panel text area sits under it), so the first candidate stays first.
 
 It shares its first 11 indexes with the terminal path, then diverges.
 

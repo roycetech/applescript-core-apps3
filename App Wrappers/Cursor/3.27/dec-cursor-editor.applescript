@@ -9,10 +9,11 @@
 		./scripts/build-lib.sh 'App Wrappers/Cursor/3.27/dec-cursor-editor'
 
 	@Created: Sat, Nov 21, 2026, at 10:00:00 AM
-	@Last Modified: Sat, Nov 21, 2026, at 10:00:00 AM
+	@Last Modified: Fri, Dec 11, 2026, at 10:00:00 AM
 
 	@Change Logs:
 		Sat, Nov 21, 2026, at 10:00:00 AM - AI Added focusEditor() and isEditorFocused(), resolving the editor's text area from a fixed index path. See "## Editor" in ui-structure-notes.md.
+		Fri, Dec 11, 2026, at 10:00:00 AM - AI Added an editor path candidate for windows with the primary sidebar hidden.
 *)
 use scripting additions
 
@@ -69,12 +70,13 @@ on decorate(mainScript)
 
 		(*
 			Index paths ("UI element N", outermost first) from getHtmlContent() to the
-			editor's text area, captured live against Cursor 3.27 on 2026-11-21. The
+			editor's text area, captured live against Cursor 3.27 on 2026-11-21 (second
+			candidate, 2026-12-11: primary sidebar hidden). The
 			text area only exists while a file is open in the editor. See "## Editor"
 			in ui-structure-notes.md for how to re-derive it. Add a new candidate when
 			the layout shifts.
 		*)
-		property EDITOR_PATH_CANDIDATES : {{1, 3, 1, 1, 2, 2, 1, 2, 2, 1, 2, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1}}
+		property EDITOR_PATH_CANDIDATES : {{1, 3, 1, 1, 2, 2, 1, 2, 2, 1, 2, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1}, {1, 3, 1, 1, 2, 2, 1, 2, 1, 1, 2, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1}}
 
 
 		(* Focuses the active editor's text area, so typing and shortcuts go to the code. *)
