@@ -12,6 +12,7 @@
 	@Last Modified: Sat, Nov 14, 2026, at 10:00:00 AM
 
 	@Change Logs:
+		Sat, Dec 12, 2026, at 03:30:00 PM - AI Added replaceAgent(): opens a new agent with Cmd+N and closes the previous one only after the new tab shows up, so a missed Cmd+N no longer closes the only agent tab.
 		Tue, Nov 24, 2026, at 03:50:00 PM - AI Fixed getAgentTabTitle() returning a UUID for unnamed tabs (reads the tab's own description, strips ", Chat Editors..."). Replaced the recursive tab strip search with AGENT_TAB_GROUP_PATH_CANDIDATES, which was slow when the agent panel isn't showing.
 		Sat, Nov 14, 2026, at 10:00:00 AM - AI Split out of dec-cursor-agent-panel.applescript (getAgentTabTitle(), getAgentTabCount(), closeFrontAgentTab(), _getAgentTabGroup(), _findTabGroup()). Relies on _getAgentPanelCandidates() from the agent panel decorator, so decorate it first.
 *)
@@ -19,7 +20,10 @@ use scripting additions
 
 use loggerFactory : script "core/logger-factory"
 
+use kbLib : script "core/keyboard"
+
 property logger : missing value
+property kb : missing value
 
 if {"Script Editor", "Script Debugger", "osascript"} contains the name of current application then spotCheck()
 
@@ -34,6 +38,8 @@ on spotCheck()
 		Manual: Get Agent Tab Count
 		Manual: Close Front Agent Tab
 		Manual: Switch To Agent Tab
+		
+		Manual: Replace Agent
 	")
 	
 	set spotScript to script "core/spot-test"
@@ -70,6 +76,9 @@ on spotCheck()
 		logger's debugf("sutIndex: {}", sutIndex)
 		
 		logger's infof("Switched: {}", sut's switchToAgentTab(sutIndex))
+		
+	else if caseIndex is 6 then
+		logger's infof("Replaced: {}", sut's replaceAgent())
 	end if
 	
 	spot's finish()
@@ -80,6 +89,7 @@ end spotCheck
 (*  *)
 on decorate(mainScript)
 	loggerFactory's injectBasic(me)
+	set kb to kbLib's new()
 	
 	script CursorAgentPanelTabDecorator
 		property parent : mainScript
@@ -166,6 +176,87 @@ on decorate(mainScript)
 			
 			false
 		end closeFrontAgentTab
+		
+		
+		(*
+			Opens a new agent (Cmd+N in the agent prompt) and closes the agent that was
+			selected before it. Nothing is closed unless the tab count goes up: if Cmd+N
+			missed (focus outside the agent prompt), closing the old tab would close the
+			only agent and Cursor would collapse the agent panel.
+			@returns true if the previous agent was closed and the new one selected.
+		*)
+		on replaceAgent()
+			if running of application "Cursor" is false then return false
+			
+			if not isAgentPanelPresent() then
+				showAgentPanel()
+				delay 1
+			end if
+			
+			set promptUI to getPromptUI()
+			if promptUI is missing value then
+				logger's info("replaceAgent: agent prompt not found, nothing replaced")
+				return false
+			end if
+			
+			tell application "System Events" to tell process "Cursor"
+				set frontmost to true
+				set focused of promptUI to true
+			end tell
+			delay 0.2
+			
+			-- With a single agent the tab strip may be absent, giving a count and index of 0.
+			set previousTabCount to getAgentTabCount()
+			set previousTabIndex to getSelectedAgentTabIndex()
+			
+			kb's pressCommandKey("n")
+			
+			set newTabCount to previousTabCount
+			repeat 20 times
+				delay 0.25
+				set newTabCount to getAgentTabCount()
+				if newTabCount is greater than previousTabCount then exit repeat
+			end repeat
+			if newTabCount is less than or equal to previousTabCount then
+				logger's infof("replaceAgent: no new agent tab appeared (count {}), nothing closed", newTabCount)
+				return false
+			end if
+			
+			set newTabIndex to getSelectedAgentTabIndex()
+			if newTabIndex is 0 then return false
+			
+			if previousTabIndex is 0 then
+				if newTabCount is not 2 then return false
+				set oldTabIndex to 3 - newTabIndex
+			else if newTabIndex is less than or equal to previousTabIndex then
+				set oldTabIndex to previousTabIndex + 1
+			else
+				set oldTabIndex to previousTabIndex
+			end if
+			if oldTabIndex is newTabIndex or oldTabIndex is greater than newTabCount then return false
+			
+			if not switchToAgentTab(oldTabIndex) then return false
+			delay 0.2
+			if getSelectedAgentTabIndex() is not oldTabIndex then
+				logger's info("replaceAgent: could not select the previous agent tab, nothing closed")
+				switchToAgentTab(newTabIndex)
+				return false
+			end if
+			if not closeFrontAgentTab() then return false
+			delay 0.3
+			
+			if oldTabIndex is less than newTabIndex then set newTabIndex to newTabIndex - 1
+			switchToAgentTab(newTabIndex)
+			delay 0.2
+			
+			set promptUI to getPromptUI()
+			if promptUI is not missing value then
+				tell application "System Events" to tell process "Cursor"
+					set focused of promptUI to true
+				end tell
+			end if
+			true
+		end replaceAgent
 		
 		
 		(*
