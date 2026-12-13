@@ -9,9 +9,10 @@
 		./scripts/build-lib.sh 'App Wrappers/Claude/4.4212/claude'
 
 	@Created: Mon, Nov 02, 2026, at 01:27:40 PM
-	@Last Modified: Mon, Nov 02, 2026, at 01:27:40 PM
+	@Last Modified: Sun, Dec 13, 2026 at 11:30:00 AM
 	
 	@Change Logs:
+		Sun, Dec 13, 2026, at 11:30:00 AM - AI: Add #submitPrompt() to send the current compose text with Return, without retyping it. Add #submitCowork()/#getCoworkSubmitButton() to click the Cowork tab's "Send message" button.
 		Wed, Nov 04, 2026, at 12:00:00 AM - AI Documented a known gap in #getMode(): a brand-new Code session with no project folder attached yet still reads as "Chat" via the folder-attached proxy. Re-confirmed live (AXSelected/AXFocused/AXValue, AXDOMClassList diff, AXSelectedRows) that the Mode toggle exposes no readable checked state, so this can't be fixed directly - no behavior change.
 		Tue, Nov 03, 2026, at 01:30:00 PM - AI Fixed #getProjectFolderName()'s hardcoded index path (drifted, threw "Invalid index", broke #getMode()); replaced with #FOLDER_PATH_CANDIDATES. Added #switchToCowork()/#switchToChat() as aliases of #switchToChatMode().
 		Tue, Nov 03, 2026, at 01:15:00 PM - AI Added #toggleMode() to flip between Chat and Code mode.
@@ -59,6 +60,12 @@ on spotCheck()
 		Manual: Switch To Code Mode
 		Manual: Switch To Chat Mode
 		Manual: Toggle Mode
+
+		Manual: Submit Prompt
+		Manual: Submit Cowork
+		Dummy
+		Dummy
+		Dummy
 	")
 	
 	set spotScript to script "core/spot-test"
@@ -125,6 +132,13 @@ on spotCheck()
 	else if caseIndex is 10 then
 		sut's toggleMode()
 		logger's infof("Toggled mode, now: {}", sut's getMode())
+		
+	else if caseIndex is 11 then
+		logger's infof("Prompt submitted: {}", sut's submitPrompt())
+		
+	else if caseIndex is 12 then
+		logger's infof("Cowork submit button found: {}", sut's getCoworkSubmitButton() is not missing value)
+		logger's infof("Cowork submitted: {}", sut's submitCowork())
 		
 	else
 		
@@ -195,9 +209,77 @@ on new()
 			end if
 			
 			kb's typeText(instructionText)
+			submitPrompt()
+		end sendInstruction
+		
+		
+		(*
+			Submits whatever is already in the compose field by focusing the
+			prompt and pressing Return. Use this when the text is already
+			filled in (for example after opening claude://cowork/new).
+
+			@returns true if Claude is running and Return was sent, false
+				when the app is not running.
+		*)
+		on submitPrompt()
+			if running of application "Claude" is false then return false
+			
+			tell application "Claude" to activate
+			focusPromptInput()
 			kb's pressKey("return")
 			true
-		end sendInstruction
+		end submitPrompt
+
+
+		(*
+			Full UI-element-index paths from getHtmlContent() to the Cowork
+			tab's composer group, captured live on 2026-12-13. Its 3rd child
+			holds the action buttons (voice mode, dictate, "Send message").
+			Variants: sidebar shown, sidebar hidden, and a reflow seen after
+			toggling the sidebar back. See ui-structure-notes.md.
+		*)
+		property COWORK_COMPOSER_PATH_CANDIDATES : {{1, 1, 3, 1, 1, 2, 2, 1, 1, 2, 1, 1, 1, 2, 6, 1, 4, 1, 1}, {1, 1, 3, 1, 1, 2, 3, 1, 1, 2, 1, 1, 1, 2, 6, 1, 4, 1, 1}, {1, 1, 3, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 2, 5, 2, 4, 1, 1}}
+
+		(*
+			@returns the Cowork tab's "Send message" button, or missing value.
+		*)
+		on getCoworkSubmitButton()
+			set htmlContent to getHtmlContent()
+			if htmlContent is missing value then return missing value
+
+			set composerUI to _resolveFirstMatchingPath(htmlContent, COWORK_COMPOSER_PATH_CANDIDATES)
+			if composerUI is missing value then return missing value
+
+			tell application "System Events" to tell process "Claude"
+				try
+					repeat with nextButton in UI elements of UI element 3 of composerUI
+						if description of nextButton is "Send message" then return contents of nextButton
+					end repeat
+				end try
+			end tell
+
+			missing value
+		end getCoworkSubmitButton
+
+
+		(*
+			Clicks the "Send message" button in the Cowork tab.
+
+			@returns true if the button was found and clicked, false otherwise.
+		*)
+		on submitCowork()
+			if running of application "Claude" is false then return false
+
+			set submitButton to getCoworkSubmitButton()
+			if submitButton is missing value then
+				logger's warn("submitCowork: Send message button not found")
+				return false
+			end if
+
+			tell application "System Events" to tell process "Claude" to set frontmost to true
+			leftClick of cliclick at submitButton
+			true
+		end submitCowork
 		
 		
 		(*

@@ -166,3 +166,24 @@ paths don't apply there).
    `MODEL_TRIGGER_PATH_CANDIDATES` (so it's tried first) rather than replacing
    the old ones outright — old candidates may still match in a different
    window/tab layout state.
+
+## Cowork tab submit button (`COWORK_COMPOSER_PATH_CANDIDATES`)
+
+Captured live 2026-12-13 with the window on the Cowork tab. The candidates
+point at the composer group, not the button: the button's own index moved
+(3,4 vs 3,1) depending on whether the voice-mode/dictate buttons were shown.
+`getCoworkSubmitButton()` scans only the composer's 3rd child (at most ~4
+buttons) for description "Send message", so it stays ~0-1s.
+
+Observed variants (composer path):
+
+- sidebar shown: `{1, 1, 3, 1, 1, 2, 2, 1, 1, 2, 1, 1, 1, 2, 6, 1, 4, 1, 1}`
+- sidebar hidden: `{1, 1, 3, 1, 1, 2, 3, 1, 1, 2, 1, 1, 1, 2, 6, 1, 4, 1, 1}`
+- sidebar shown after a hide/show cycle (positions 10, 15, 16 shifted):
+  `{1, 1, 3, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 2, 5, 2, 4, 1, 1}`
+
+Note the content root under `getHtmlContent()` now starts `1, 1, 3, ...`;
+the older Chat/Code candidates above start `1, 1, 1, 2, ...`, so those may
+have drifted too. To re-derive: run a one-off recursive walk from
+`getHtmlContent()` that prints the index path of every `AXButton` with its
+description, find "Send message", and drop the last 2 indices.
