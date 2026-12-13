@@ -33,7 +33,10 @@
 	@Known Issues:
 		September 2, 2023 9:53 AM - Records are not currently supported.
 
-	@Last Modified: 2026-03-24 17:31:26
+	@Change Logs:
+		Sat, Dec 12, 2026, at 1:26:00 PM - AI Added #lpush(), #prependValue(), and #prependElement() to insert a list value at the head (next LPOP).
+
+	@Last Modified: 2026-12-12 13:26:00
  *)
 
 use scripting additions
@@ -118,7 +121,7 @@ on new(pTimeoutSeconds)
 		-- 0 for no expiration.
 		property timeoutSeconds : pTimeoutSeconds
 
-		(* TODO: Unit Test rpush, lrange, lpop. *)
+		(* TODO: Unit Test rpush, lpush, lrange, lpop. *)
 		on rpush(listKey, newValue)
 			if listKey is missing value then return
 
@@ -132,6 +135,22 @@ on new(pTimeoutSeconds)
 				logger's warn(errorMessage)
 			end try
 		end rpush
+
+
+		(* Inserts at the head so the next #lpop returns this value. *)
+		on lpush(listKey, newValue)
+			if listKey is missing value then return
+
+			set quotedListKey to quoted form of listKey
+			set quotedValue to quoted form of newValue
+
+			set pushValueShellCommand to format {"{} LPUSH {} {}", {REDIS_CLI, quotedListKey, quotedValue}}
+			try
+				do shell script pushValueShellCommand
+			on error the errorMessage number the errorNumber
+				logger's warn(errorMessage)
+			end try
+		end lpush
 
 
 		on lrange(listKey, startIndex, endIndex)
@@ -341,6 +360,11 @@ on new(pTimeoutSeconds)
 		end appendElement
 
 
+		on prependElement(plistKey, newValue)
+			prependValue(plistKey, newValue)
+		end prependElement
+
+
 		on appendValue(plistKey, newValue)
 			if plistKey is missing value then error "plistkey is missing" number ERROR_KEY_IS_MISSING
 			if newValue is missing value then error "newValue is missing" number ERROR_VALUE_IS_MISSING
@@ -358,6 +382,26 @@ on new(pTimeoutSeconds)
 				do shell script expireListShellCommand
 			end if
 		end appendValue
+
+
+		(* Inserts at the head so the next #lpop returns this value. *)
+		on prependValue(plistKey, newValue)
+			if plistKey is missing value then error "plistkey is missing" number ERROR_KEY_IS_MISSING
+			if newValue is missing value then error "newValue is missing" number ERROR_VALUE_IS_MISSING
+
+			set escapedAndQuotedPlistKey to _escapeAndQuoteKey(plistKey)
+
+			set quotedValue to newValue
+			if not hasValue(plistKey) then setValue(plistKey, {})
+			if newValue is not missing value then set quotedValue to _quoteValue(newValue)
+			set prependShellCommand to format {"{} LPUSH {} {}", {REDIS_CLI, escapedAndQuotedPlistKey, quotedValue}}
+			do shell script prependShellCommand
+
+			if my timeoutSeconds is not 0 then
+				set expireListShellCommand to format {"{} EXPIRE {} {}", {REDIS_CLI, escapedAndQuotedPlistKey, timeoutSeconds}}
+				do shell script expireListShellCommand
+			end if
+		end prependValue
 
 
 		(* @returns the number of removed elements. *)

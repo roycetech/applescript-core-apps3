@@ -464,6 +464,48 @@ second-value"), TopLevel's __readListValue(TopLevel's commonKey))
 end script
 
 
+script |prependElement tests|
+	property parent : TestSet(me)
+	property sut : missing value
+	on setUp()
+		set sut to sutScript's new(0)
+	end setUp
+	on tearDown()
+		TopLevel's __deleteValue(TopLevel's commonKey)
+	end tearDown
+
+	script |key is missing value|
+		property parent : UnitTest(me)
+		script Lambda
+			sut's prependElement(missing value, 1234)
+		end script
+		shouldRaise(sutScript's ERROR_KEY_IS_MISSING, Lambda, "Expected error was not raised")
+	end script
+
+	script |value is missing value|
+		property parent : UnitTest(me)
+		script Lambda
+			sut's prependElement(TopLevel's commonKey, missing value)
+		end script
+		shouldRaise(sutScript's ERROR_VALUE_IS_MISSING, Lambda, "Expected error was not raised")
+	end script
+
+	script |First element|
+		property parent : UnitTest(me)
+		sut's prependElement(TopLevel's commonKey, "first-value")
+		assertEqual("first-value", TopLevel's __readListValue(TopLevel's commonKey))
+	end script
+
+	script |Inserts at the head|
+		property parent : UnitTest(me)
+		TopLevel's __writeList(TopLevel's commonKey, {"existing-value"})
+		sut's prependElement(TopLevel's commonKey, "next-to-process")
+		assertEqual(textUtil's multiline("next-to-process
+existing-value"), TopLevel's __readListValue(TopLevel's commonKey))
+	end script
+end script
+
+
 script |removeElement tests|
 	property parent : TestSet(me)
 	property sut : missing value
