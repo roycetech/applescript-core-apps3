@@ -332,3 +332,34 @@ Sidebar shown first, hidden second (index 9: 3 -> 2, same shift as the prompt pa
 
 To re-derive: open the search, then walk `UI elements` under
 `{1, 3, 1, 1, 2, 2, 1, 2}` once (about 9s) for a `text field` described `"Find"`.
+
+## Settings (`dec-cursor-settings.applescript`)
+
+Captured live against Cursor 3.27 on 2026-12-13.
+
+Cursor Settings opens as an editor tab (Cursor > Preferences > Cursor Settings);
+the window title doesn't change. Fixed path from `getHtmlContent()` to editor
+group 1 (`UI element N`, outermost first):
+
+```
+SETTINGS_EDITOR_GROUP_PATH_CANDIDATES = {{1, 3, 1, 1, 2, 2, 1, 2, 2, 1, 2, 1, 1, 1, 1, 2, 1}, {1, 3, 1, 1, 2, 2, 1, 2, 1, 1, 2, 1, 1, 1, 1, 2, 1}}
+```
+
+The second candidate (sidebar hidden, index 9: 2 -> 1) follows the editor path
+shift and hasn't been verified live.
+
+- Tabs: `UI element 1 > 1 > 1` of the group; the tab is a `radio button` described
+  `"Cursor Settings, Editor Group 1"` with a `toolbar 1` holding `"Close (⌘W)"`.
+- Visible: `UI element 1 of UI element 2` of the group has DOM class
+  `cursor-settings-pane-outer-wrapper` (only while the settings tab is active).
+  Its children: 1 sidebar (`cursor-settings-sidebar`), 2 page title (`UI element 1`
+  whose `name` is the page, e.g. `"Plan & Usage"`), 3+ sections.
+- Sidebar items: groups with DOM class `cursor-settings-sidebar-cell`, label at
+  `static text 1 of UI element 2`; `AXPress` on the cell switches pages. When the
+  editor is narrow the sidebar gets `cursor-settings-sidebar-compact`: the header
+  (email, plan, search) and labels are dropped, so the decorator falls back to
+  the item's position in `SETTINGS_SECTIONS` (not verified live yet).
+- Plan & Usage: each meter is a `progress indicator` whose description is the
+  meter name (`"Cursor Models"`, `"Other Models"`) and value the percent used, at
+  section > field group > entry. The reset text (`"Usage limits reset on Dec 23
+  (10 days left)"`) is a static text in a direct group of section 3.

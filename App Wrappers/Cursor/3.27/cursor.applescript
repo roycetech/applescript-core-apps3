@@ -13,6 +13,7 @@
 	@Last Modified: 2026-03-31 18:35:40
 
 	@Change Logs:
+		Sun, Dec 13, 2026, at 10:00:00 AM - AI Composed the new settings decorator.
 		Sat, Dec 12, 2026, at 01:20:00 PM - AI Composed the new file search and agent search decorators.
 		Sat, Nov 21, 2026, at 10:00:00 AM - AI Composed the new editor decorator (#focusEditor, #isEditorFocused).
 		Sat, Nov 14, 2026, at 10:00:00 AM - AI Composed the new agent panel tab decorator.
@@ -170,6 +171,7 @@ on new()
 	set decCursorEditor to script "core/dec-cursor-editor"
 	set decCursorFileSearch to script "core/dec-cursor-file-search"
 	set decCursorAgentSearch to script "core/dec-cursor-agent-search"
+	set decCursorSettings to script "core/dec-cursor-settings"
 	 
 	script CursorInstance
 		property parent : appWithFileDialog
@@ -475,6 +477,7 @@ on new()
 	decCursorEditor's decorate(result)
 	decCursorFileSearch's decorate(result)
 	decCursorAgentSearch's decorate(result)
+	decCursorSettings's decorate(result)
 	
 	set decorator to decoratorLib's new(result)
 	decorator's decorateByName("CursorInstance")
