@@ -9,9 +9,10 @@
 		./scripts/build-lib.sh 'App Wrappers/Cursor/3.27/dec-cursor-terminal'
 
 	@Created: Fri, Oct 30, 2026, at 01:50:22 PM
-	@Last Modified: Mon, Nov 23, 2026, at 4:10:00 PM
+	@Last Modified: Sun, Dec 13, 2026, at 12:48:50 PM
 
 	@Change Logs:
+		Sun, Dec 13, 2026, at 12:48:50 PM - AI focusTerminal() now falls back to Ctrl-` when no terminal text field is found (panel on Problems/Output, or Terminal tab hidden) instead of silently returning. runTerminalCommand() no longer calls showTerminal() first, since focusTerminal() covers it and a second Ctrl-` would toggle the terminal closed.
 		Mon, Nov 23, 2026, at 4:10:00 PM - AI Removed the slow "entire contents" fallback from _findTerminalTextField(); a hidden terminal now returns immediately instead of taking 15-20s.
 		Wed, Nov 11, 2026, at 11:50:37 AM - AI Fixed unstable terminal lookup: replaced the "group N" chain with TERMINAL_PATH_CANDIDATES, a "UI element N" chain (group-only indexing shifted whenever a non-group sibling changed). Added getTerminalCount(), newTerminal(), switchTerminal(index) and closeTerminal(index) for multiple terminals.
 		Fri, Oct 30, 2026, at 01:50:22 PM - AI Cloned from Cursor 3.18, since its fixed group-index chain to the terminal text field no longer resolves at all under 3.27 ("Invalid index"). _findTerminalTextField() now tries a fixed group-index chain captured live on 2026-10-30 first (fast: one compound specifier, no full-tree walk), falling back to a full-tree description-based scan only if that fails -- same "hardcoded path, dynamic fallback" shape as getPromptUI() in dec-cursor-agent-panel.applescript. The fallback alone was correct but too slow (several seconds, much more under load) since it fetches a property per element across the whole content root; see "## Terminal" in ui-structure-notes.md for the full path and the recipe for re-deriving it when it goes stale. Also fixed focusTerminal(): "set focused of ... to true" silently no-ops on this xterm-based text field (no error, focus never actually changes) -- switched to cliclick's leftClick, which does focus it, per the project's existing "click web content via cliclick" convention. isTerminalFocused() is no longer WIP; it reads focused of the found text field directly (no need to force frontmost just to query state). Verified live against a running Cursor 3.27: terminal lookup (both the fast path and the fallback), showTerminal/hideTerminal, focusTerminal + isTerminalFocused flipping to true after a cliclick, and isTerminalFocused reading back false beforehand.
@@ -108,8 +109,7 @@ on decorate(mainScript)
 		
 		on runTerminalCommand(shellCommand)
 			if running of application "Cursor" is false then return
-			if not isTerminalVisible() then showTerminal()
-			
+
 			focusTerminal()
 			kb's typeText(shellCommand)
 			kb's pressKey(return)
@@ -155,10 +155,15 @@ on decorate(mainScript)
 			end tell
 			
 			set htmlContent to getHtmlContent()
-			if htmlContent is missing value then return
-			set targetTextField to my _findTerminalTextField(htmlContent)
-			if targetTextField is missing value then return
-			
+			set targetTextField to missing value
+			if htmlContent is not missing value then set targetTextField to my _findTerminalTextField(htmlContent)
+
+			(* No terminal on screen, e.g. the panel shows Problems/Output or the Terminal tab is hidden: Ctrl-` reveals and focuses it. *)
+			if targetTextField is missing value then
+				kb's pressControlKey("`")
+				return
+			end if
+
 			leftClick of cliclick at targetTextField
 		end focusTerminal
 		
