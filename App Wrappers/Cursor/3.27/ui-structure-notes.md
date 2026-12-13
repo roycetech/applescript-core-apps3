@@ -13,6 +13,9 @@ recipe below against the new build and replace the values here.
 - `getPromptUI()` → reliable via its existing fallback chain (known group paths,
   then the "Plan, Build and run" placeholder search, then the "Cursor Agents"
   window check). Don't touch this — it already works and other code depends on it.
+  With the primary sidebar hidden, the agent panel shifts one slot left: index 9
+  of the known paths goes from 3 to 2 (same shift as the editor path). Without
+  that candidate the placeholder search runs (~15s) and still finds nothing.
 - `isAgentPanelPresent()` / `isAgentPanelFocused()` → both derive from
   `getPromptUI()` only, NOT from `getAgentPanel()`/`getComposerRoot()`. Confirmed
   stable before and after the switchAgentMode rewrite below.
@@ -202,8 +205,10 @@ Measured live 2026-11-06: the mode label disappears when the panel is ~341px wid
 and is still shown at ~377px (minimum panel width is ~299px). The prompt text area
 is panel width minus ~53px, and its left edge sits ~28px right of the panel's drag
 handle, so `isAgentPanelNarrow()` / `widenAgentPanelIfNarrow()` work from the prompt
-(`NARROW_PROMPT_WIDTH` 300 = 354px panel / 301px prompt, the narrowest width still showing the label; `WIDE_PROMPT_WIDTH` 406) and drag from
-`promptLeft - 28` at the window's vertical middle. The drag only registers while
+(`NARROW_PROMPT_WIDTH` 300 = 354px panel / 301px prompt, the narrowest width still showing the label; `WIDE_PROMPT_WIDTH` 406; `expandAgentPanel()` targets twice the shrink prompt width, currently 604) and drag from
+the agent panel group's left edge (first 9 indexes of the prompt path; the gap to
+the prompt grows with width, 28px at a 354px panel but 35px at 854px, so
+`promptLeft - 28` misses the handle on wide panels) at the window's vertical middle. The drag only registers while
 Cursor is frontmost. Read `size of` into a variable before `item 1 of` it, or the
 specifier parse fails.
 

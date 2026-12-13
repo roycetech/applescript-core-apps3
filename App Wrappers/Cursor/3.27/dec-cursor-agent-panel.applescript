@@ -17,6 +17,8 @@
 	@Last Modified: Sat, Sep 12, 2026 at 04:06:55 PM
 	
 	@Change Logs:
+		Sat, Dec 12, 2026, at 01:40:00 PM - AI Added expandAgentPanel() (resizes the prompt to twice the shrink target, (NARROW_PROMPT_WIDTH + 2) * 2). Fixed panel resizing missing the drag handle on wide panels: the handle is now the agent panel group's left edge (_getAgentPanelHandleX()).
+		Fri, Dec 11, 2026, at 11:30:00 PM - AI Added getPromptUI() path candidates for windows with the primary sidebar hidden (avoids the ~15s placeholder scan).
 		Sat, Nov 14, 2026, at 10:00:00 AM - AI Moved the agent tab handlers (getAgentTabTitle(), getAgentTabCount(), closeFrontAgentTab()) to dec-cursor-agent-panel-tab.applescript.
 		Sat, Nov 07, 2026, at 10:00:00 AM - AI Fixed isAgentProcessing(): while processing, the composer row loses its voice-chat child instead of showing a "Stop" button, so it now returns true when the composer row resolves but the action button is missing (COMPOSER_ROW_PATH + COMPOSER_ACTION_BUTTON_PATH).
 		Fri, Nov 06, 2026, at 10:30:00 AM - AI Added isAgentPanelNarrow() and widenAgentPanelIfNarrow() (drags the panel's left edge until the mode label is visible again); getAgentMode() widens a narrow panel first. Added narrowAgentPanel() (shrinks the panel to the minimum width that isAgentPanelNarrow() still reports false).
@@ -69,6 +71,8 @@ on spotCheck()
 		Manual: Widen Agent Panel If Narrow
 		
 		Manual: Narrow Agent Panel To Minimum
+
+		Manual: Expand Agent Panel To Twice Shrunk
 	")
 	
 	set spotScript to script "core/spot-test"
@@ -182,6 +186,10 @@ on spotCheck()
 		
 	else if caseIndex is 15 then
 		logger's infof("Narrowed: {}", sut's narrowAgentPanel())
+		logger's infof("Is agent panel narrow now: {}", sut's isAgentPanelNarrow())
+		
+	else if caseIndex is 16 then
+		logger's infof("Expanded: {}", sut's expandAgentPanel())
 		logger's infof("Is agent panel narrow now: {}", sut's isAgentPanelNarrow())
 	end if
 	
@@ -881,6 +889,14 @@ on decorate(mainScript)
 		(* 
 			@returns a text area.
 		*)
+		(*
+			Group paths from getHtmlContent() to the prompt's editor grid. With the
+			primary sidebar hidden, the panel moves one slot left (index 9: 3 -> 2).
+			The first AGENT_PANEL_PATH_LENGTH indexes lead to the agent panel itself.
+		*)
+		property PROMPT_EDITOR_PATH_CANDIDATES : {{1, 3, 1, 1, 2, 2, 1, 2, 3, 1, 1, 1, 1, 1, 2, 1, 2, 3, 4, 1, 1, 1, 1, 1}, {1, 3, 1, 1, 2, 2, 1, 2, 3, 1, 1, 1, 1, 1, 2, 1, 2, 2, 3, 1, 1, 1, 1, 1}, {1, 3, 1, 1, 2, 2, 1, 2, 2, 1, 1, 1, 1, 1, 2, 1, 2, 3, 4, 1, 1, 1, 1, 1}, {1, 3, 1, 1, 2, 2, 1, 2, 2, 1, 1, 1, 1, 1, 2, 1, 2, 2, 3, 1, 1, 1, 1, 1}}
+		property AGENT_PANEL_PATH_LENGTH : 9
+		
 		on getPromptUI()
 			set interestingGroup to getIterestingGroupUI()
 			if interestingGroup is not missing value then
@@ -898,10 +914,7 @@ on decorate(mainScript)
 			if htmlContent is missing value then return missing value
 			
 			-- Fast: known group paths from the HTML content to the editor grid, the layout shifts with the window/sidebar state.
-			set knownPaths to {}
-			set end of knownPaths to {1, 3, 1, 1, 2, 2, 1, 2, 3, 1, 1, 1, 1, 1, 2, 1, 2, 3, 4, 1, 1, 1, 1, 1}
-			set end of knownPaths to {1, 3, 1, 1, 2, 2, 1, 2, 3, 1, 1, 1, 1, 1, 2, 1, 2, 2, 3, 1, 1, 1, 1, 1}
-			repeat with nextPath in knownPaths
+			repeat with nextPath in PROMPT_EDITOR_PATH_CANDIDATES
 				set editorGrid to my _groupAtPath(htmlContent, nextPath)
 				if editorGrid is not missing value then return my _getEditorInput(editorGrid)
 			end repeat
@@ -1033,6 +1046,40 @@ on decorate(mainScript)
 		property PROMPT_LEFT_TO_PANEL_EDGE : 28
 		
 		
+		(*
+			@returns the x of the agent panel's drag handle (the panel group's left edge).
+			The gap between the panel edge and the prompt grows with the panel width
+			(28px at a 354px panel, 35px at 854px), so the panel's own position is used;
+			falls back to the prompt's left edge minus PROMPT_LEFT_TO_PANEL_EDGE.
+		*)
+		on _getAgentPanelHandleX(promptUI)
+			tell application "System Events" to tell process "Cursor"
+				set promptPosition to position of promptUI
+				set promptSize to size of promptUI
+			end tell
+			set promptLeft to item 1 of promptPosition
+			set promptRight to promptLeft + (item 1 of promptSize)
+			
+			set htmlContent to getHtmlContent()
+			if htmlContent is not missing value then
+				repeat with nextPath in PROMPT_EDITOR_PATH_CANDIDATES
+					set panelPath to items 1 thru AGENT_PANEL_PATH_LENGTH of nextPath
+					set agentPanel to my _groupAtPath(htmlContent, panelPath)
+					if agentPanel is not missing value then
+						tell application "System Events" to tell process "Cursor"
+							set panelPosition to position of agentPanel
+							set panelSize to size of agentPanel
+						end tell
+						set panelLeft to item 1 of panelPosition
+						if panelLeft is less than or equal to promptLeft and panelLeft + (item 1 of panelSize) is greater than or equal to promptRight then return panelLeft
+					end if
+				end repeat
+			end if
+			
+			promptLeft - PROMPT_LEFT_TO_PANEL_EDGE
+		end _getAgentPanelHandleX
+		
+		
 		(* @returns true when the agent panel is narrower than the width where Cursor hides the mode label. *)
 		on isAgentPanelNarrow()
 			set promptUI to getPromptUI()
@@ -1076,7 +1123,7 @@ on decorate(mainScript)
 				end tell
 				if promptWidth is greater than or equal to NARROW_PROMPT_WIDTH then return true
 				
-				set handleX to (item 1 of promptPosition) - PROMPT_LEFT_TO_PANEL_EDGE
+				set handleX to my _getAgentPanelHandleX(promptUI)
 				set handleY to (item 2 of windowPosition) + (windowHeight div 2)
 				set targetX to handleX - (WIDE_PROMPT_WIDTH - promptWidth)
 				
@@ -1102,6 +1149,25 @@ on decorate(mainScript)
 				(including when the panel isn't visible).
 		*)
 		on narrowAgentPanel()
+			set targetWidth to NARROW_PROMPT_WIDTH + 2
+			my _resizeAgentPanelToPromptWidth(targetWidth, NARROW_PROMPT_WIDTH, NARROW_PROMPT_WIDTH + 6)
+		end narrowAgentPanel
+		
+		
+		(*
+			Drags the agent panel's left edge until the prompt is twice the shrink
+			target ((NARROW_PROMPT_WIDTH + 2) * 2, currently 604px).
+			@returns true if the panel ended up within that range, false otherwise
+				(including when the panel isn't visible).
+		*)
+		on expandAgentPanel()
+			set targetWidth to (NARROW_PROMPT_WIDTH + 2) * 2
+			my _resizeAgentPanelToPromptWidth(targetWidth, targetWidth - 6, targetWidth + 6)
+		end expandAgentPanel
+		
+		
+		(* Shared drag loop for narrowAgentPanel() / expandAgentPanel(). *)
+		on _resizeAgentPanelToPromptWidth(targetWidth, minimumWidth, maximumWidth)
 			set promptUI to getPromptUI()
 			if promptUI is missing value then return false
 			
@@ -1110,7 +1176,6 @@ on decorate(mainScript)
 			end tell
 			delay 0.3
 			
-			set targetWidth to NARROW_PROMPT_WIDTH + 2
 			repeat 5 times
 				set promptUI to getPromptUI()
 				if promptUI is missing value then return false
@@ -1123,9 +1188,9 @@ on decorate(mainScript)
 					set windowSize to size of front window
 					set windowHeight to item 2 of windowSize
 				end tell
-				if promptWidth is greater than or equal to NARROW_PROMPT_WIDTH and promptWidth is less than or equal to NARROW_PROMPT_WIDTH + 6 then return true
+				if promptWidth is greater than or equal to minimumWidth and promptWidth is less than or equal to maximumWidth then return true
 				
-				set handleX to (item 1 of promptPosition) - PROMPT_LEFT_TO_PANEL_EDGE
+				set handleX to my _getAgentPanelHandleX(promptUI)
 				set handleY to (item 2 of windowPosition) + (windowHeight div 2)
 				set targetX to handleX + (promptWidth - targetWidth)
 				
@@ -1147,7 +1212,7 @@ on decorate(mainScript)
 			end repeat
 			
 			false
-		end narrowAgentPanel
+		end _resizeAgentPanelToPromptWidth
 		
 		
 		on focusOnAgentPanel()
