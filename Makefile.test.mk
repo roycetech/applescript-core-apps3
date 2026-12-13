@@ -80,30 +80,11 @@ watch-integration: test-integration
 	scripts/run-integration-tests_on-change.sh  # This runs test-unit target on change.
 
 spot:  # Test single script here.
-# 	osascript 'apps/3rd-party/Google Chrome/131.0/dec-google-chrome-tab-finder.applescript'
-# 	osascript "test/core/Test file.applescript"
+# 	osascript 'App Wrappers/Google Chrome/131.0/dec-google-chrome-tab-finder.applescript'
 # 	osascript "test/libraries/Test redis.applescript"
-# 	osascript "test/core/Test date-time.applescript"
-# 	osascript "test/core/Test dec-terminal-path.applescript"
-# ifneq ($(OMZ_EXISTS),)
-# 	osascript "test/core/Test dec-terminal-prompt-omz.applescript"
-# else
-# 	osascript "test/core/Test dec-terminal-prompt.applescript"
-# endif
-# 	osascript "test/core/Test string.applescript"
-# 	osascript "test/apps/1st-party/Test script-editor.applescript"
-# 	osascript "test/apps/1st-party/Test dec-script-editor-content.applescript"
 # 	osascript "test/libraries/Test log4as.applescript"
-# 	osascript "test/core/Test date-time.applescript"
-	osascript "test/core/Test list.applescript"
-# 	osascript "test/core/Test speech.applescript"
-# 	osascript "test/core/Test string.applescript"
-# 	osascript "test/core/Test timed-cache-plist.applescript"
-# 	osascript "test/apps/1st-party/Test finder.applescript"
-# 	osascript "test/core/Test file.applescript"
-# 	osascript "test/core/Test decorator.applescript"
-# 	osascript "test/core/Test dec-terminal-path.applescript"
-# 	osascript "test/apps/3rd-party/Test keyboard-maestro.applescript"
+	osascript "test/libraries/Test redis.applescript"
+# 	osascript "test/apps/Test keyboard-maestro.applescript"
 
 spot-watch: spot
 # 	scripts/run-spot_on-change.sh
