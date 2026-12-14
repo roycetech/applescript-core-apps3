@@ -12,6 +12,7 @@
 	@Last Modified: Sat, Nov 14, 2026, at 10:00:00 AM
 
 	@Change Logs:
+		Mon, Dec 14, 2026, at 04:00:00 PM - AI Added closeAgentTab(tabIndex), which closes a tab without selecting it. replaceAgent() now uses it instead of switching to the old tab and back.
 		Sat, Dec 12, 2026, at 03:30:00 PM - AI Added replaceAgent(): opens a new agent with Cmd+N and closes the previous one only after the new tab shows up, so a missed Cmd+N no longer closes the only agent tab.
 		Tue, Nov 24, 2026, at 03:50:00 PM - AI Fixed getAgentTabTitle() returning a UUID for unnamed tabs (reads the tab's own description, strips ", Chat Editors..."). Replaced the recursive tab strip search with AGENT_TAB_GROUP_PATH_CANDIDATES, which was slow when the agent panel isn't showing.
 		Sat, Nov 14, 2026, at 10:00:00 AM - AI Split out of dec-cursor-agent-panel.applescript (getAgentTabTitle(), getAgentTabCount(), closeFrontAgentTab(), _getAgentTabGroup(), _findTabGroup()). Relies on _getAgentPanelCandidates() from the agent panel decorator, so decorate it first.
@@ -40,6 +41,7 @@ on spotCheck()
 		Manual: Switch To Agent Tab
 		
 		Manual: Replace Agent
+		Manual: Close Agent Tab By Index
 	")
 	
 	set spotScript to script "core/spot-test"
@@ -79,6 +81,12 @@ on spotCheck()
 		
 	else if caseIndex is 6 then
 		logger's infof("Replaced: {}", sut's replaceAgent())
+
+	else if caseIndex is 7 then
+		set sutIndex to sut's getAgentTabCount()
+		logger's debugf("sutIndex: {}", sutIndex)
+
+		logger's infof("Closed: {}", sut's closeAgentTab(sutIndex))
 	end if
 	
 	spot's finish()
@@ -176,6 +184,28 @@ on decorate(mainScript)
 			
 			false
 		end closeFrontAgentTab
+
+
+		(*
+			Presses the "Close" button of an agent tab without selecting it first; every
+			tab exposes its own close button, so the selected tab stays selected.
+			@tabIndex - 1-based tab index.
+			@returns true if the close button was pressed.
+		*)
+		on closeAgentTab(tabIndex)
+			set tabGroup to _getAgentTabGroup()
+			if tabGroup is missing value then return false
+
+			tell application "System Events" to tell process "Cursor"
+				try
+					if tabIndex < 1 or tabIndex > (count of radio buttons of tabGroup) then return false
+					perform action "AXPress" of button 1 of toolbar 1 of radio button tabIndex of tabGroup
+					return true
+				end try
+			end tell
+
+			false
+		end closeAgentTab
 		
 		
 		(*
@@ -234,21 +264,10 @@ on decorate(mainScript)
 				set oldTabIndex to previousTabIndex
 			end if
 			if oldTabIndex is newTabIndex or oldTabIndex is greater than newTabCount then return false
-			
-			if not switchToAgentTab(oldTabIndex) then return false
-			delay 0.2
-			if getSelectedAgentTabIndex() is not oldTabIndex then
-				logger's info("replaceAgent: could not select the previous agent tab, nothing closed")
-				switchToAgentTab(newTabIndex)
-				return false
-			end if
-			if not closeFrontAgentTab() then return false
+
+			if not closeAgentTab(oldTabIndex) then return false
 			delay 0.3
-			
-			if oldTabIndex is less than newTabIndex then set newTabIndex to newTabIndex - 1
-			switchToAgentTab(newTabIndex)
-			delay 0.2
-			
+
 			set promptUI to getPromptUI()
 			if promptUI is not missing value then
 				tell application "System Events" to tell process "Cursor"
